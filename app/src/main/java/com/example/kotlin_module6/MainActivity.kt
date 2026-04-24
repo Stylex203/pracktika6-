@@ -4,7 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.remember
+import androidx.navigation.NavType
 import androidx.navigation.compose.*
+import androidx.navigation.navArgument
 import com.example.kotlin_module6.data.api.UserApi
 import com.example.kotlin_module6.data.datastore.TokenDataStore
 import com.example.kotlin_module6.data.repository.UserRepositoryImpl
@@ -73,8 +75,6 @@ class MainActivity : ComponentActivity() {
         }
 
         val api = UserApi(client)
-
-
         val repository = UserRepositoryImpl(api, tokenStore)
 
         val loginUseCase = LoginUseCase(repository)
@@ -111,8 +111,8 @@ class MainActivity : ComponentActivity() {
 
                     UsersListScreen(
                         viewModel = usersViewModel,
-                        onUserClick = {
-                            navController.navigate("detail/${it.id}")
+                        onUserClick = { user ->
+                            navController.navigate("detail/${user.id}")
                         },
                         onLogout = {
                             navController.navigate("login") {
@@ -122,9 +122,12 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                composable("detail/{id}") { backStackEntry ->
+                composable(
+                    route = "detail/{id}",
+                    arguments = listOf(navArgument("id") { type = NavType.IntType })
+                ) { backStackEntry ->
 
-                    val id = backStackEntry.arguments?.getString("id")?.toInt() ?: 0
+                    val id = backStackEntry.arguments?.getInt("id") ?: 0
 
                     val detailViewModel = remember(id) {
                         UserDetailViewModel(getUserDetailUseCase, logoutUseCase)
@@ -132,7 +135,10 @@ class MainActivity : ComponentActivity() {
 
                     UserDetailScreen(
                         viewModel = detailViewModel,
-                        userId = id
+                        userId = id,
+                        onBackClick = {
+                            navController.popBackStack()
+                        }
                     )
                 }
             }
