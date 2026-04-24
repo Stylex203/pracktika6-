@@ -1,114 +1,139 @@
 package com.example.kotlin_module6
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import com.example.kotlin_module6.data.api.PhotoApi
-import com.example.kotlin_module6.data.repository.PhotoRepositoryImpl
-import com.example.kotlin_module6.domain.model.Photo
-import com.example.kotlin_module6.domain.usecase.GetPhotosUseCase
-import com.example.kotlin_module6.presentation.detail.PhotoDetailScreen
-import com.example.kotlin_module6.presentation.list.PhotoListScreen
-import com.example.kotlin_module6.presentation.list.PhotoListViewModel
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
-import java.io.InputStream
+import androidx.navigation.compose.*
+import com.example.kotlin_module6.data.api.UserApi
+import com.example.kotlin_module6.data.datastore.TokenDataStore
+import com.example.kotlin_module6.data.repository.UserRepositoryImpl
+import com.example.kotlin_module6.domain.usecase.GetUserDetailUseCase
+import com.example.kotlin_module6.domain.usecase.GetUsersUseCase
+import com.example.kotlin_module6.domain.usecase.LoginUseCase
+import com.example.kotlin_module6.domain.usecase.LogoutUseCase
+import com.example.kotlin_module6.presentation.detail.UserDetailScreen
+import com.example.kotlin_module6.presentation.detail.UserDetailViewModel
+import com.example.kotlin_module6.presentation.login.LoginScreen
+import com.example.kotlin_module6.presentation.login.LoginViewModel
+import com.example.kotlin_module6.presentation.users.UsersListScreen
+import com.example.kotlin_module6.presentation.users.UsersViewModel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.auth.Auth
+import io.ktor.client.plugins.auth.providers.BearerTokens
+import io.ktor.client.plugins.auth.providers.bearer
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.logging.DEFAULT
+import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.plugins.logging.Logging
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+import io.ktor.client.plugins.logging.Logger
+import io.ktor.client.request.header
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val retrofit = Retrofit.Builder()
-            .baseUrl("https://picsum.photos/")
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
+        val tokenStore = TokenDataStore(this)
 
-        val api = retrofit.create(PhotoApi::class.java)
+        val client = HttpClient(CIO) {
+            install(ContentNegotiation) {
+                json(Json {
+                    ignoreUnknownKeys = true
+                    isLenient = true
+                })
+            }
 
-        val repository = PhotoRepositoryImpl(api)
-        val useCase = GetPhotosUseCase(repository)
-        val viewModel = PhotoListViewModel(useCase)
+            install(Logging) {
+                logger = Logger.DEFAULT
+                level = LogLevel.ALL
+            }
+
+            defaultRequest {
+                url("https://dummyjson.com")
+                header("Content-Type", "application/json")
+            }
+
+            install(Auth) {
+                bearer {
+                    loadTokens {
+                        val token = tokenStore.getToken()
+                        if (token != null) {
+                            BearerTokens(token, "")
+                        } else {
+                            null
+                        }
+                    }
+                }
+            }
+        }
+
+        val api = UserApi(client)
+
+
+        val repository = UserRepositoryImpl(api, tokenStore)
+
+        val loginUseCase = LoginUseCase(repository)
+        val getUsersUseCase = GetUsersUseCase(repository)
+        val getUserDetailUseCase = GetUserDetailUseCase(repository)
+        val logoutUseCase = LogoutUseCase(repository)
+
         setContent {
 
             val navController = rememberNavController()
 
-            var selectedPhoto by remember { mutableStateOf<Photo?>(null) }
+            NavHost(navController, "login") {
 
-            val createFileLauncher =
-                rememberLauncherForActivityResult(
-                    ActivityResultContracts.CreateDocument("image/jpeg")
-                ) { uri: Uri? ->
+                composable("login") {
 
-                    uri?.let { fileUri ->
+                    val loginViewModel = LoginViewModel(loginUseCase)
 
-                        selectedPhoto?.let { photo ->
-
-                            val client = OkHttpClient()
-
-                            val request = Request.Builder()
-                                .url(photo.downloadUrl)
-                                .build()
-
-                            Thread {
-
-                                val response = client.newCall(request).execute()
-                                val inputStream: InputStream? = response.body?.byteStream()
-
-                                inputStream?.let { input ->
-
-                                    contentResolver.openOutputStream(fileUri)?.use { output ->
-                                        input.copyTo(output)
-                                    }
-
-                                }
-
-                            }.start()
-                        }
-                    }
-                }
-
-            NavHost(
-                navController = navController,
-                startDestination = "list"
-            ) {
-                composable("list") {
-                    val state by viewModel.state.collectAsState()
-                    PhotoListScreen(
-                        state = state,
-                        onRetry = { viewModel.loadPhotos() },
-
-                        onPhotoClick = { photo ->
-
-                            selectedPhoto = photo
-
-                            navController.navigate("detail")
+                    LoginScreen(
+                        viewModel = loginViewModel,
+                        onLoginSuccess = {
+                            navController.navigate("users") {
+                                popUpTo("login") { inclusive = true }
+                            }
                         }
                     )
                 }
 
-                composable("detail") {
-                    selectedPhoto?.let { photo ->
-                        PhotoDetailScreen(
-                            photo = photo,
-                            onDownloadClick = {
-                                createFileLauncher.launch("photo_${photo.id}.jpg")
+                composable("users") {
+
+                    val usersViewModel = UsersViewModel(
+                        getUsersUseCase,
+                        logoutUseCase
+                    )
+
+                    UsersListScreen(
+                        viewModel = usersViewModel,
+                        onUserClick = {
+                            navController.navigate("detail/${it.id}")
+                        },
+                        onLogout = {
+                            navController.navigate("login") {
+                                popUpTo("users") { inclusive = true }
                             }
-                        )
+                        }
+                    )
+                }
+
+                composable("detail/{id}") { backStackEntry ->
+
+                    val id = backStackEntry.arguments?.getString("id")?.toInt() ?: 0
+
+                    val detailViewModel = remember(id) {
+                        UserDetailViewModel(getUserDetailUseCase, logoutUseCase)
                     }
+
+                    UserDetailScreen(
+                        viewModel = detailViewModel,
+                        userId = id
+                    )
                 }
             }
         }
