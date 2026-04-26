@@ -25,15 +25,10 @@ fun UsersListScreen(
 
 
     Scaffold(
-
         topBar = {
-
             TopAppBar(
-
                 title = { Text("Пользователи") },
-
                 actions = {
-
                     TextButton(
                         onClick = {
                             viewModel.logout(onLogout)
@@ -44,9 +39,7 @@ fun UsersListScreen(
                 }
             )
         }
-
     ) { padding ->
-
         when (state) {
 
             is UsersState.Loading -> {
@@ -79,9 +72,7 @@ fun UsersListScreen(
                     }
                 }
             }
-
             is UsersState.Success -> {
-
                 val users = (state as UsersState.Success).users
 
                 LazyColumn(
@@ -124,7 +115,6 @@ fun UserItem(
         Spacer(Modifier.width(16.dp))
 
         Column {
-
             Text(
                 text = "${user.firstName} ${user.lastName}",
                 style = MaterialTheme.typography.titleMedium
