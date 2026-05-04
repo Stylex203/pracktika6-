@@ -28,7 +28,6 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.io.InputStream
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -38,44 +37,31 @@ class MainActivity : ComponentActivity() {
             .build()
 
         val api = retrofit.create(PhotoApi::class.java)
-
         val repository = PhotoRepositoryImpl(api)
         val useCase = GetPhotosUseCase(repository)
         val viewModel = PhotoListViewModel(useCase)
         setContent {
-
             val navController = rememberNavController()
-
             var selectedPhoto by remember { mutableStateOf<Photo?>(null) }
-
             val createFileLauncher =
                 rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("image/jpeg")
                 ) { uri: Uri? ->
-
                     uri?.let { fileUri ->
-
                         selectedPhoto?.let { photo ->
-
                             val client = OkHttpClient()
 
                             val request = Request.Builder()
                                 .url(photo.downloadUrl)
                                 .build()
-
                             Thread {
-
                                 val response = client.newCall(request).execute()
                                 val inputStream: InputStream? = response.body?.byteStream()
-
                                 inputStream?.let { input ->
-
                                     contentResolver.openOutputStream(fileUri)?.use { output ->
                                         input.copyTo(output)
                                     }
-
                                 }
-
                             }.start()
                         }
                     }
@@ -90,11 +76,8 @@ class MainActivity : ComponentActivity() {
                     PhotoListScreen(
                         state = state,
                         onRetry = { viewModel.loadPhotos() },
-
                         onPhotoClick = { photo ->
-
                             selectedPhoto = photo
-
                             navController.navigate("detail")
                         }
                     )

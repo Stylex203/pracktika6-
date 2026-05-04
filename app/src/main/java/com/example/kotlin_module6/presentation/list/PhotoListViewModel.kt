@@ -17,21 +17,20 @@ sealed class PhotoState {
 class PhotoListViewModel(
     private val useCase: GetPhotosUseCase
 ) : ViewModel() {
-
     private val _state = MutableStateFlow<PhotoState>(PhotoState.Loading)
     val state: StateFlow<PhotoState> = _state
-
     init {
         loadPhotos()
     }
 
     fun loadPhotos() {
         viewModelScope.launch {
+            _state.value = PhotoState.Loading
             try {
                 val photos = useCase()
                 _state.value = PhotoState.Success(photos)
             } catch (e: Exception) {
-                _state.value = PhotoState.Error("Ошибка загрузки")
+                _state.value = PhotoState.Error("Ошибка загрузки ${e.message}")
             }
         }
     }
