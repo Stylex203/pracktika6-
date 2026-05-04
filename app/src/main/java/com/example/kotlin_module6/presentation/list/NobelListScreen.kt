@@ -1,20 +1,45 @@
 package com.example.kotlin_module6.presentation.list
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.kotlin_module6.presentation.list.NobelState
 import com.example.kotlin_module6.domain.model.NobelPrize
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NobelListScreen(
     state: NobelState,
@@ -29,131 +54,133 @@ fun NobelListScreen(
     val displayCategories = CategoryMapping.getDisplayCategories()
     var expanded by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Text(
-            "Нобелевские премии",
-            style = MaterialTheme.typography.titleLarge
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        Row {
-            OutlinedTextField(
-                value = year,
-                onValueChange = onYearChange,
-                label = { Text("Год") },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Год") }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Нобелевские премии") }
             )
+        }
+    ) { paddingValues ->
 
-            Spacer(Modifier.width(8.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            Row {
+                OutlinedTextField(
+                    value = year,
+                    onValueChange = onYearChange,
+                    label = { Text("Год") },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Год") }
+                )
 
-            Box(modifier = Modifier.weight(1f)) {
-                OutlinedButton(
-                    onClick = { expanded = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        if (category.isEmpty()) "Выберите категорию"
-                        else category.replaceFirstChar { it.uppercase() }
-                    )
-                }
+                Spacer(Modifier.width(8.dp))
 
-                DropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Все категории") },
-                        onClick = {
-                            onCategoryChange("")
-                            expanded = false
-                        }
-                    )
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { expanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (category.isEmpty()) "Выберите категорию"
+                            else category.replaceFirstChar { it.uppercase() }
+                        )
+                    }
 
-                    displayCategories.forEach { categoryName ->
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
                         DropdownMenuItem(
-                            text = { Text(categoryName.replaceFirstChar { it.uppercase() }) },
+                            text = { Text("Все категории") },
                             onClick = {
-                                onCategoryChange(categoryName)
+                                onCategoryChange("")
                                 expanded = false
                             }
                         )
-                    }
-                }
-            }
 
-            Spacer(Modifier.width(8.dp))
-
-            Button(onClick = onFilterClick) {
-                Text("Применить")
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        when (state) {
-            is NobelState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-
-            is NobelState.Error -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = state.message,
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = onRetry) {
-                            Text("Повторить")
+                        displayCategories.forEach { categoryName ->
+                            DropdownMenuItem(
+                                text = { Text(categoryName.replaceFirstChar { it.uppercase() }) },
+                                onClick = {
+                                    onCategoryChange(categoryName)
+                                    expanded = false
+                                }
+                            )
                         }
                     }
                 }
+
+                Spacer(Modifier.width(8.dp))
+
+                Button(onClick = onFilterClick) {
+                    Text("Применить")
+                }
             }
 
-            is NobelState.Success -> {
-                if (state.list.isEmpty()) {
+            Spacer(Modifier.height(16.dp))
+
+            when (state) {
+                is NobelState.Loading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+
+                is NobelState.Error -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "Нет данных по указанным критериям",
-                                style = MaterialTheme.typography.bodyLarge
+                                text = state.message,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(16.dp)
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(onClick = onRetry) {
-                                Text("Сбросить фильтры")
+                                Text("Повторить")
                             }
                         }
                     }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(state.list) { prize ->
-                            NobelPrizeCard(prize, onItemClick)
+                }
+
+                is NobelState.Success -> {
+                    if (state.list.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "Нет данных по указанным критериям",
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Button(onClick = onRetry) {
+                                    Text("Сбросить фильтры")
+                                }
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(state.list) { prize ->
+                                NobelPrizeCard(prize, onItemClick)
+                            }
                         }
                     }
                 }

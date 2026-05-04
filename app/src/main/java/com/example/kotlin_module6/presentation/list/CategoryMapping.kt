@@ -10,18 +10,6 @@ object CategoryMapping {
         "economics" to "eco"
     )
 
-    private val codeToCategory = mapOf(
-        "phy" to "physics",
-        "che" to "chemistry",
-        "lit" to "literature",
-        "pea" to "peace",
-        "med" to "medicine",
-        "eco" to "economics"
-    )
-
     fun getCode(displayName: String): String? = categoryToCode[displayName.lowercase()]
-
-    fun getDisplayName(code: String): String? = codeToCategory[code]
-
     fun getDisplayCategories(): List<String> = categoryToCode.keys.toList()
 }

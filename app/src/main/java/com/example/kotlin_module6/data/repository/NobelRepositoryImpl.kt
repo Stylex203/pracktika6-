@@ -11,7 +11,6 @@ class NobelRepositoryImpl(
 
     override suspend fun getLaureates(year: String?, category: String?): List<NobelPrize> {
         val response = api.getLaureates(year, category)
-
         return response.nobelPrizes.map { prize ->
             NobelPrize(
                 year = prize.awardYear,
