@@ -16,7 +16,7 @@ import com.example.kotlin_module6.presentation.users.UsersListScreen
 fun UserDetailScreen(
     viewModel: UserDetailViewModel,
     userId: Int,
-    onBackClick: () -> Unit = { } // колбэк для навигации назад
+    onBackClick: () -> Unit = { }
 ) {
 
     val user by viewModel.user.collectAsState()
@@ -46,7 +46,7 @@ fun UserDetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding) // отступ, чтобы не заезжать под TopAppBar
+                    .padding(innerPadding)
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

@@ -14,9 +14,7 @@ class UserRepositoryImpl(
 
     override suspend fun login(username: String, password: String): String {
         val response = api.login(LoginRequestDto(username, password))
-
         tokenStore.saveToken(response.accessToken)
-
         return response.accessToken
     }
 

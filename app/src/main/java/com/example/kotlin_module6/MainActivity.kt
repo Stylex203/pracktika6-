@@ -1,5 +1,6 @@
 package com.example.kotlin_module6
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,9 +38,9 @@ import io.ktor.client.request.header
 
 class MainActivity : ComponentActivity() {
 
+    @SuppressLint("ViewModelConstructorInComposable")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         val tokenStore = TokenDataStore(this)
 
         val client = HttpClient(CIO) {
@@ -83,13 +84,10 @@ class MainActivity : ComponentActivity() {
         val logoutUseCase = LogoutUseCase(repository)
 
         setContent {
-
             val navController = rememberNavController()
-
             NavHost(navController, "login") {
 
                 composable("login") {
-
                     val loginViewModel = LoginViewModel(loginUseCase)
 
                     LoginScreen(
@@ -103,7 +101,6 @@ class MainActivity : ComponentActivity() {
                 }
 
                 composable("users") {
-
                     val usersViewModel = UsersViewModel(
                         getUsersUseCase,
                         logoutUseCase
@@ -126,9 +123,7 @@ class MainActivity : ComponentActivity() {
                     route = "detail/{id}",
                     arguments = listOf(navArgument("id") { type = NavType.IntType })
                 ) { backStackEntry ->
-
                     val id = backStackEntry.arguments?.getInt("id") ?: 0
-
                     val detailViewModel = remember(id) {
                         UserDetailViewModel(getUserDetailUseCase, logoutUseCase)
                     }

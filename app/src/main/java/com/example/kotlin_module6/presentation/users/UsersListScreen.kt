@@ -41,9 +41,7 @@ fun UsersListScreen(
         }
     ) { padding ->
         when (state) {
-
             is UsersState.Loading -> {
-
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -53,18 +51,14 @@ fun UsersListScreen(
                     CircularProgressIndicator()
                 }
             }
-
             is UsersState.Error -> {
-
                 Column(
                     modifier = Modifier
                         .padding(padding)
                         .fillMaxSize(),
                     verticalArrangement = Arrangement.Center
                 ) {
-
                     Text((state as UsersState.Error).message)
-
                     Button(
                         onClick = { viewModel.loadUsers() }
                     ) {
@@ -74,11 +68,9 @@ fun UsersListScreen(
             }
             is UsersState.Success -> {
                 val users = (state as UsersState.Success).users
-
                 LazyColumn(
                     modifier = Modifier.padding(padding)
                 ) {
-
                     items(users) { user ->
 
                         UserItem(user) {
@@ -96,39 +88,45 @@ fun UserItem(
     user: User,
     onClick: () -> Unit
 ) {
-
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(16.dp)
-    ) {
-
-        AsyncImage(
-            model = user.image,
-            contentDescription = null,
-            modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
-
-        Spacer(Modifier.width(16.dp))
-
-        Column {
-            Text(
-                text = "${user.firstName} ${user.lastName}",
-                style = MaterialTheme.typography.titleMedium
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = user.image,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
             )
 
-            Text(
-                text = user.username,
-                style = MaterialTheme.typography.bodyMedium
-            )
+            Spacer(Modifier.width(16.dp))
 
-            Text(
-                text = user.email,
-                style = MaterialTheme.typography.bodySmall
-            )
+            Column {
+                Text(
+                    text = "${user.firstName} ${user.lastName}",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = user.username,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = user.email,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
     }
 }
