@@ -4,27 +4,28 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,193 +34,211 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kotlin_module6.domain.model.Laureate
 import com.example.kotlin_module6.domain.model.NobelPrize
+import com.example.kotlin_module6.domain.usecase.AddFavoriteUseCase
+import com.example.kotlin_module6.domain.usecase.GetPrizesUseCase
+import com.example.kotlin_module6.domain.usecase.LogoutUseCase
+import com.example.kotlin_module6.domain.usecase.RemoveFavoriteUseCase
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NobelListScreen(
-    state: NobelState,
-    year: String,
-    category: String,
-    onYearChange: (String) -> Unit,
-    onCategoryChange: (String) -> Unit,
-    onFilterClick: () -> Unit,
-    onItemClick: (NobelPrize) -> Unit,
-    onRetry: () -> Unit
+    getPrizesUseCase: GetPrizesUseCase,
+    addFavoriteUseCase: AddFavoriteUseCase,
+    removeFavoriteUseCase: RemoveFavoriteUseCase,
+    logoutUseCase: LogoutUseCase,
+    onLaureateClick: (NobelPrize, Laureate) -> Unit,
+    onLogout: () -> Unit
 ) {
-    val displayCategories = CategoryMapping.getDisplayCategories()
-    var expanded by remember { mutableStateOf(false) }
+    val viewModel: NobelListViewModel = viewModel(
+        factory = NobelListViewModel.Factory(
+            getPrizesUseCase,
+            addFavoriteUseCase,
+            removeFavoriteUseCase,
+            logoutUseCase
+        )
+    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+
+    var yearExpanded by remember { mutableStateOf(false) }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    val years = (1901..Calendar.getInstance().get(Calendar.YEAR)).toList().reversed()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Нобелевские премии") }
+                title = { Text("Нобелевские лауреаты") },
+                actions = {
+                    TextButton(onClick = { viewModel.logout(onLogout) }) {
+                        Text("Выйти", color = MaterialTheme.colorScheme.error)
+                    }
+                }
             )
         }
-    ) { paddingValues ->
-
+    ) { padding ->
         Column(
-            modifier = Modifier
+            Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(padding)
         ) {
-            Row {
-                OutlinedTextField(
-                    value = year,
-                    onValueChange = onYearChange,
-                    label = { Text("Год") },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Год") }
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Box(modifier = Modifier.weight(1f)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(Modifier.weight(1f)) {
                     OutlinedButton(
-                        onClick = { expanded = true },
+                        onClick = { yearExpanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(viewModel.selectedYear?.toString() ?: "Год")
+                    }
+                    DropdownMenu(
+                        expanded = yearExpanded,
+                        onDismissRequest = { yearExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Все годы") },
+                            onClick = {
+                                yearExpanded = false
+                                viewModel.loadPrizes(year = null)
+                            }
+                        )
+                        years.take(30).forEach { y ->
+                            DropdownMenuItem(
+                                text = { Text(y.toString()) },
+                                onClick = {
+                                    yearExpanded = false
+                                    viewModel.loadPrizes(year = y)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { categoryExpanded = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (category.isEmpty()) "Выберите категорию"
-                            else category.replaceFirstChar { it.uppercase() }
+                            viewModel.selectedCategory
+                                ?.replaceFirstChar { it.uppercase() }
+                                ?: "Категория"
                         )
                     }
-
                     DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false }
                     ) {
                         DropdownMenuItem(
                             text = { Text("Все категории") },
                             onClick = {
-                                onCategoryChange("")
-                                expanded = false
+                                categoryExpanded = false
+                                viewModel.loadPrizes(category = null)
                             }
                         )
-
-                        displayCategories.forEach { categoryName ->
+                        viewModel.categories.forEach { cat ->
                             DropdownMenuItem(
-                                text = { Text(categoryName.replaceFirstChar { it.uppercase() }) },
+                                text = { Text(cat.replaceFirstChar { it.uppercase() }) },
                                 onClick = {
-                                    onCategoryChange(categoryName)
-                                    expanded = false
+                                    categoryExpanded = false
+                                    viewModel.loadPrizes(category = cat)
                                 }
                             )
                         }
                     }
                 }
-
-                Spacer(Modifier.width(8.dp))
-
-                Button(onClick = onFilterClick) {
-                    Text("Применить")
-                }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxSize()) {
+                when (val state = uiState) {
+                    is NobelListUiState.Loading ->
+                        CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-            when (state) {
-                is NobelState.Loading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-
-                is NobelState.Error -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    is NobelListUiState.Error ->
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                            Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = state.message,
+                                state.message,
                                 color = MaterialTheme.colorScheme.error,
-                                textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(16.dp)
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = onRetry) {
+                            Button(onClick = { viewModel.loadPrizes() }) {
                                 Text("Повторить")
                             }
                         }
-                    }
-                }
 
-                is NobelState.Success -> {
-                    if (state.list.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = "Нет данных по указанным критериям",
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Button(onClick = onRetry) {
-                                    Text("Сбросить фильтры")
+                    is NobelListUiState.Success ->
+                        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                            state.prizes.forEach { prize ->
+                                prize.laureates.forEach { laureate ->
+                                    item(key = "${prize.awardYear}-${laureate.id}") {
+                                        Card(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                                .clickable { onLaureateClick(prize, laureate) }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        "${prize.awardYear} · ${prize.category.uppercase()}",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Text(
+                                                        laureate.fullName,
+                                                        style = MaterialTheme.typography.bodyLarge
+                                                    )
+                                                    laureate.motivation?.let { motivation ->
+                                                        Text(
+                                                            motivation.take(100) +
+                                                                    if (motivation.length > 100) "…" else "",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+
+                                                IconButton(
+                                                    onClick = { viewModel.toggleFavorite(prize) }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (prize.id in favoriteIds)
+                                                            Icons.Default.Favorite
+                                                        else
+                                                            Icons.Default.FavoriteBorder,
+                                                        contentDescription = "Избранное",
+                                                        tint = if (prize.id in favoriteIds)
+                                                            MaterialTheme.colorScheme.error
+                                                        else
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
-                    } else {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(state.list) { prize ->
-                                NobelPrizeCard(prize, onItemClick)
-                            }
-                        }
-                    }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun NobelPrizeCard(
-    prize: NobelPrize,
-    onClick: (NobelPrize) -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick(prize) },
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFFE7E7EB)
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Text(
-                text = "${prize.year} — ${prize.category.replaceFirstChar { it.uppercase() }}",
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                text = "Лауреаты: ${prize.laureates.joinToString { it.fullname }}",
-                style = MaterialTheme.typography.bodyMedium
-            )
         }
     }
 }

@@ -1,10 +1,10 @@
 package com.example.kotlin_module6.domain.model
 
-import kotlinx.serialization.Serializable
-
-@Serializable
 data class NobelPrize(
-    val year: Int,
+    val id: Int,
+    val awardYear: Int,
     val category: String,
+    val fullName: String,
+    val motivation: String?,
     val laureates: List<Laureate>
 )
