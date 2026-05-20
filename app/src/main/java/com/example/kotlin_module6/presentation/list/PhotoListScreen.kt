@@ -1,93 +1,72 @@
 package com.example.kotlin_module6.presentation.list
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kotlin_module6.domain.model.Photo
+import com.example.kotlin_module6.domain.usecase.GetPhotosUseCase
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhotoListScreen(
-    state: PhotoState,
-    onPhotoClick: (Photo) -> Unit,
-    onRetry: () -> Unit
+    getPhotosUseCase: GetPhotosUseCase,
+    onPhotoClick: (Photo) -> Unit
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Галерея фотографий") }
-            )
-        }
-    ) { paddingValues ->
+    val viewModel: PhotoListViewModel = viewModel(
+        factory = PhotoListViewModel.Factory(getPhotosUseCase)
+    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    Scaffold() { padding ->
         Box(
-            modifier = Modifier
+            Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(padding)
         ) {
-            when (state) {
-                is PhotoState.Loading -> {
-                    Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
+            when (val state = uiState) {
+                is PhotoListUiState.Loading ->
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-                is PhotoState.Error -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                is PhotoListUiState.Error ->
+                    Column(
+                        Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = state.message,
-                                color = MaterialTheme.colorScheme.error,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = onRetry) {
-                                Text("Повторить")
-                            }
-                        }
+                        Text(
+                            state.message, color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                        Button(onClick = viewModel::loadPhotos) { Text("Повторить") }
                     }
-                }
 
-                is PhotoState.Success -> {
+                is PhotoListUiState.Success ->
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(8.dp)
+                        contentPadding = PaddingValues(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(state.photos) { photo ->
-                            Column(
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .clickable { onPhotoClick(photo) }
-                            ) {
-                                AsyncImage(
-                                    model = photo.downloadUrl,
-                                    contentDescription = null,
-                                    modifier = Modifier.height(150.dp)
-                                )
-                                Text(photo.author)
-                                Text("${photo.width} x ${photo.height}")
-                            }
+                            PhotoCard(photo, onClick = { onPhotoClick(photo) })
                         }
                     }
-                }
             }
         }
     }
