@@ -1,11 +1,7 @@
 package com.example.kotlin_module6.domain.usecase
 
-import com.example.kotlin_module6.domain.repository.UserRepository
+import com.example.kotlin_module6.domain.repository.AuthRepository
 
-class LogoutUseCase(
-    private val repository: UserRepository
-) {
-    suspend operator fun invoke() {
-        repository.logout()
-    }
+class LogoutUseCase(private val repository: AuthRepository) {
+    suspend operator fun invoke() = repository.logout()
 }

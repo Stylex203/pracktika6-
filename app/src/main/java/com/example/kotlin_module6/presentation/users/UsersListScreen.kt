@@ -1,131 +1,114 @@
 package com.example.kotlin_module6.presentation.users
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.kotlin_module6.domain.model.User
+import com.example.kotlin_module6.domain.usecase.GetUsersUseCase
+import com.example.kotlin_module6.domain.usecase.LogoutUseCase
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UsersListScreen(
-    viewModel: UsersViewModel,
+    getUsersUseCase: GetUsersUseCase,
+    logoutUseCase: LogoutUseCase,
     onUserClick: (User) -> Unit,
     onLogout: () -> Unit
 ) {
-
-    val state by viewModel.state.collectAsState()
-
+    val viewModel: UsersViewModel = viewModel(
+        factory = UsersViewModel.Factory(getUsersUseCase, logoutUseCase)
+    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Пользователи") },
                 actions = {
-                    TextButton(
-                        onClick = {
-                            viewModel.logout(onLogout)
-                        }
-                    ) {
-                        Text("Выйти")
+                    TextButton(onClick = { viewModel.logout(onLogout) }) {
+                        Text("Выйти", color = MaterialTheme.colorScheme.error)
                     }
                 }
             )
         }
     ) { padding ->
-        when (state) {
-            is UsersState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-            is UsersState.Error -> {
-                Column(
-                    modifier = Modifier
-                        .padding(padding)
-                        .fillMaxSize(),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text((state as UsersState.Error).message)
-                    Button(
-                        onClick = { viewModel.loadUsers() }
-                    ) {
-                        Text("Повторить")
-                    }
-                }
-            }
-            is UsersState.Success -> {
-                val users = (state as UsersState.Success).users
-                LazyColumn(
-                    modifier = Modifier.padding(padding)
-                ) {
-                    items(users) { user ->
+        Box(Modifier
+            .fillMaxSize()
+            .padding(padding)) {
+            when (val state = uiState) {
+                is UsersUiState.Loading ->
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-                        UserItem(user) {
-                            onUserClick(user)
+                is UsersUiState.Error ->
+                    Column(
+                        Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(state.message, color = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = viewModel::loadUsers) { Text("Повторить") }
+                    }
+
+                is UsersUiState.Success ->
+                    LazyColumn {
+                        items(state.users, key = { it.id }) { user ->
+                            ListItem(
+                                modifier = Modifier.clickable { onUserClick(user) },
+                                leadingContent = {
+                                    AsyncImage(
+                                        model = user.imageUrl,
+                                        contentDescription = user.fullName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                    )
+                                },
+                                headlineContent = { Text(user.fullName) },
+                                supportingContent = {
+                                    Column {
+                                        Text(
+                                            "@${user.username}",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        Text(
+                                            user.email,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
+                            )
+                            HorizontalDivider()
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun UserItem(
-    user: User,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AsyncImage(
-                model = user.image,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-            )
-
-            Spacer(Modifier.width(16.dp))
-
-            Column {
-                Text(
-                    text = "${user.firstName} ${user.lastName}",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = user.username,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = user.email,
-                    style = MaterialTheme.typography.bodySmall
-                )
             }
         }
     }

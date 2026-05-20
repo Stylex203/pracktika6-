@@ -1,49 +1,54 @@
 package com.example.kotlin_module6.presentation.login
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.kotlin_module6.domain.usecase.LoginUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-sealed class LoginState {
-    object Idle : LoginState()
-    object Loading : LoginState()
-    object Success : LoginState()
-    data class Error(val message: String) : LoginState()
+sealed class LoginUiState {
+    object Idle : LoginUiState()
+    object Loading : LoginUiState()
+    object Success : LoginUiState()
+    data class Error(val message: String) : LoginUiState()
 }
 
-class LoginViewModel(
-    private val loginUseCase: LoginUseCase
-) : ViewModel() {
+class LoginViewModel(private val loginUseCase: LoginUseCase) : ViewModel() {
 
-    private val _state = MutableStateFlow<LoginState>(LoginState.Idle)
-    val state: StateFlow<LoginState> = _state
+    private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Idle)
+    val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     fun login(username: String, password: String) {
-
         if (username.isBlank() || password.isBlank()) {
-            _state.value = LoginState.Error("Введите логин и пароль")
-            return
+            _uiState.value = LoginUiState.Error("Заполните все поля"); return
         }
-
         viewModelScope.launch {
-
-            _state.value = LoginState.Loading
-
+            _uiState.value = LoginUiState.Loading
             try {
-
                 loginUseCase(username, password)
-
-                _state.value = LoginState.Success
-
+                _uiState.value = LoginUiState.Success
             } catch (e: Exception) {
-
-                _state.value = LoginState.Error(
-                    "Неверные данные или ошибка сети"
+                _uiState.value = LoginUiState.Error(
+                    when {
+                        e.message?.contains("401") == true -> "Неверные данные"
+                        e.message?.contains("UnknownHost") == true -> "Нет соединения"
+                        else -> e.localizedMessage ?: "Ошибка входа"
+                    }
                 )
             }
         }
+    }
+
+    fun resetState() {
+        _uiState.value = LoginUiState.Idle
+    }
+
+    class Factory(private val loginUseCase: LoginUseCase) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            LoginViewModel(loginUseCase) as T
     }
 }

@@ -6,5 +6,11 @@ data class User(
     val lastName: String,
     val username: String,
     val email: String,
-    val image: String
-)
+    val imageUrl: String,
+    val phone: String,
+    val city: String,
+    val country: String,
+    val company: String
+) {
+    val fullName: String get() = "$firstName $lastName"
+}

@@ -1,66 +1,54 @@
 package com.example.kotlin_module6.presentation.users
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.kotlin_module6.domain.model.User
 import com.example.kotlin_module6.domain.usecase.GetUsersUseCase
 import com.example.kotlin_module6.domain.usecase.LogoutUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-sealed class UsersState {
-
-    object Loading : UsersState()
-
-    data class Success(
-        val users: List<User>
-    ) : UsersState()
-
-    data class Error(
-        val message: String
-    ) : UsersState()
+sealed class UsersUiState {
+    object Loading : UsersUiState()
+    data class Success(val users: List<User>) : UsersUiState()
+    data class Error(val message: String) : UsersUiState()
 }
 
 class UsersViewModel(
     private val getUsersUseCase: GetUsersUseCase,
     private val logoutUseCase: LogoutUseCase
 ) : ViewModel() {
-
-    private val _state = MutableStateFlow<UsersState>(UsersState.Loading)
-    val state: StateFlow<UsersState> = _state
+    private val _uiState = MutableStateFlow<UsersUiState>(UsersUiState.Loading)
+    val uiState: StateFlow<UsersUiState> = _uiState.asStateFlow()
 
     init {
         loadUsers()
     }
 
     fun loadUsers() {
-
         viewModelScope.launch {
-
-            _state.value = UsersState.Loading
-
+            _uiState.value = UsersUiState.Loading
             try {
-
-                val users = getUsersUseCase()
-
-                _state.value = UsersState.Success(users)
-
+                _uiState.value = UsersUiState.Success(getUsersUseCase())
             } catch (e: Exception) {
-
-                _state.value = UsersState.Error(
-                    "Ошибка загрузки пользователей"
-                )
+                _uiState.value = UsersUiState.Error(e.localizedMessage ?: "Ошибка")
             }
         }
     }
-    fun logout(onLogout: () -> Unit) {
 
-        viewModelScope.launch {
+    fun logout(onDone: () -> Unit) {
+        viewModelScope.launch { logoutUseCase(); onDone() }
+    }
 
-            logoutUseCase()
-
-            onLogout()
-        }
+    class Factory(
+        private val getUsersUseCase: GetUsersUseCase,
+        private val logoutUseCase: LogoutUseCase
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            UsersViewModel(getUsersUseCase, logoutUseCase) as T
     }
 }
