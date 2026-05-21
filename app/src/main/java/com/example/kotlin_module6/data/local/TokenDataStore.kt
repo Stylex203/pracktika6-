@@ -10,8 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 
-private val Context.dataStore: DataStore<Preferences>
-        by preferencesDataStore("auth_prefs")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("auth_prefs")
 
 class TokenDataStore(private val context: Context) {
     companion object {
